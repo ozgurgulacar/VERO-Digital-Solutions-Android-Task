@@ -3,6 +3,7 @@ package com.marvapps.verodigitalsolutionsandroidtask.ui.screens
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -13,10 +14,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -28,12 +32,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.paging.LoadState
@@ -49,15 +55,19 @@ import com.marvapps.verodigitalsolutionsandroidtask.viewmodel.home.HomeViewModel
 import com.marvapps.verodigitalsolutionsandroidtask.viewmodel.home.HomeViewModelFactory
 
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen() {
     val homeViewModel: HomeViewModel =
         viewModel(factory = HomeViewModelFactory(LocalContext.current))
 
-    val searchQuery by homeViewModel.searchQuery
+    val searchQuery by homeViewModel.searchQuery.collectAsState()
     val homeState by homeViewModel.homeState.collectAsState()
     val context = LocalContext.current
     val tasks: LazyPagingItems<TaskEntity> = homeViewModel.tasksFlow.collectAsLazyPagingItems()
+
+
+
 
     LaunchedEffect(Unit) {
         if (!context.isInternetAvailable()) {
@@ -83,102 +93,150 @@ fun HomeScreen() {
                 onQRClick = { }
             )
 
-            when (homeState) {
-                is HomeState.Loading -> {
-                    CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
-                }
-
-                is HomeState.Error -> {
-                    Text(
-                        text = "Error: ${(homeState as HomeState.Error).dataError.error.message}",
-                        color = Color.Red,
-                        modifier = Modifier.padding(16.dp)
-                    )
-                }
-
-                is HomeState.Success -> {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        items(
-                            count = tasks.itemCount,
-                            key = tasks.itemKey { it.task }
-                        ) { index ->
-                            val task = tasks[index]
-                            task?.let {
-                                TaskCard(task = it)
-                            }
-                        }
+            PullToRefreshBox(
+                isRefreshing = homeState is HomeState.Loading,
+                onRefresh = {
+                    if (!context.isInternetAvailable()) {
+                        println("Burası")
+                        print(homeState.toString())
+                        homeViewModel.makeSuccessHomeStateStatus()
+                        print(homeState.toString())
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.no_internet),
+                            Toast.LENGTH_SHORT
+                        )
+                            .show()
+                    } else {
+                        println("Burası 2")
+                        homeViewModel.syncTasks(context)
                     }
-                    when (tasks.loadState.refresh) {
-                        is LoadState.Loading -> {
-                            Column(
-                                modifier = Modifier.fillMaxSize(),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
-                            ) {
-                                CircularProgressIndicator()
-                                Text(text = stringResource(R.string.loading_tasks))
-                            }
-                        }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .wrapContentWidth(Alignment.CenterHorizontally)
+            ) {
 
-                        is LoadState.Error -> {
-                            val error = (tasks.loadState.refresh as LoadState.Error).error
+                when (homeState) {
+                    is HomeState.Error -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState()),
+                            contentAlignment = Alignment.Center
+                        ) {
                             Column(
-                                modifier = Modifier.fillMaxSize(),
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(32.dp)
                             ) {
-                                val errorMessage =
-                                    error.message ?: stringResource(R.string.unknown_error)
                                 Text(
-                                    text = stringResource(
-                                        R.string.loading_error_with_message,
-                                        errorMessage
-                                    ),
+                                    text = "Error: ${(homeState as HomeState.Error).dataError.error.message}",
                                     color = Color.Red,
-                                    modifier = Modifier.padding(16.dp)
+                                    textAlign = TextAlign.Center
                                 )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Button(onClick = tasks::retry) {
+                                Spacer(modifier = Modifier.height(16.dp))
+                                Button(onClick = { homeViewModel.syncTasks(context) }) {
                                     Text(stringResource(R.string.retry))
                                 }
                             }
                         }
-
-                        else -> {}
                     }
 
-                    when (tasks.loadState.append) {
-                        is LoadState.Loading -> {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(8.dp),
-                                horizontalArrangement = Arrangement.Center
-                            ) {
-                                CircularProgressIndicator(modifier = Modifier.width(32.dp))
+                    is HomeState.Success, is HomeState.Idle -> {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            items(
+                                count = tasks.itemCount,
+                                key = tasks.itemKey { it.task }
+                            ) { index ->
+                                val task = tasks[index]
+                                task?.let {
+                                    TaskCard(task = it)
+                                }
                             }
                         }
-
-                        is LoadState.Error -> {
-                            Snackbar(
-                                action = { Button(onClick = tasks::retry) { Text(stringResource(R.string.retry)) } },
-                                modifier = Modifier.padding(16.dp)
-                            ) {
-                                Text(text = stringResource(R.string.paging_load_error))
+                        when (tasks.loadState.refresh) {
+                            is LoadState.Loading -> {
+                                Column(
+                                    modifier = Modifier.fillMaxSize(),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    CircularProgressIndicator()
+                                    Text(text = stringResource(R.string.loading_tasks))
+                                }
                             }
+
+                            is LoadState.Error -> {
+                                val error = (tasks.loadState.refresh as LoadState.Error).error
+                                Column(
+                                    modifier = Modifier.fillMaxSize(),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    val errorMessage =
+                                        error.message ?: stringResource(R.string.unknown_error)
+                                    Text(
+                                        text = stringResource(
+                                            R.string.loading_error_with_message,
+                                            errorMessage
+                                        ),
+                                        color = Color.Red,
+                                        modifier = Modifier.padding(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Button(onClick = tasks::retry) {
+                                        Text(stringResource(R.string.retry))
+                                    }
+                                }
+                            }
+
+                            else -> {}
                         }
 
-                        else -> {}
+                        when (tasks.loadState.append) {
+                            is LoadState.Loading -> {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(8.dp),
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    CircularProgressIndicator(modifier = Modifier.width(32.dp))
+                                }
+                            }
+
+                            is LoadState.Error -> {
+                                Snackbar(
+                                    action = {
+                                        Button(onClick = tasks::retry) {
+                                            Text(
+                                                stringResource(
+                                                    R.string.retry
+                                                )
+                                            )
+                                        }
+                                    },
+                                    modifier = Modifier.padding(16.dp)
+                                ) {
+                                    Text(text = stringResource(R.string.paging_load_error))
+                                }
+                            }
+
+                            else -> {}
+                        }
+
                     }
 
+                    else -> {}
                 }
-
-                else -> {}
             }
+
 
         }
     }

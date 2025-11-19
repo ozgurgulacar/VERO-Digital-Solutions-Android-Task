@@ -34,6 +34,14 @@ class TaskRepository(private val taskDao: TaskDao) {
         ).flow
     }
 
+
+    fun getTasksPagingFiltered(query:String): Flow<PagingData<TaskEntity>> {
+        return Pager(
+            config = PagingConfig(pageSize = 20, enablePlaceholders = false),
+            pagingSourceFactory = { taskDao.getTasksPagingFiltered(query) } // 👈 Filtreli PagingSource
+        ).flow
+    }
+
     suspend fun getAllTasksFromApi(context: Context): HomeState {
         return try {
             val prefs = Preferences(context.applicationContext)
@@ -81,7 +89,7 @@ class TaskRepository(private val taskDao: TaskDao) {
                         }
                     taskDao.syncTasks(taskEntities)
 
-                    HomeState.Success(body)
+                    HomeState.Success
                 } else {
                     HomeState.Error(
                         TaskErrorResponse(

@@ -11,6 +11,19 @@ import com.marvapps.verodigitalsolutionsandroidtask.data.local.db.entity.TaskEnt
 @Dao
 interface TaskDao {
 
+    @Query("""
+    SELECT * FROM tasks
+    WHERE title LIKE '%' || :query || '%' 
+       OR task LIKE '%' || :query || '%'
+       OR description LIKE '%' || :query || '%'
+       OR wageType LIKE '%' || :query || '%'
+       OR BusinessUnitKey LIKE '%' || :query || '%'
+       OR businessUnit LIKE '%' || :query || '%'
+       OR colorCode LIKE '%' || :query || '%'
+    ORDER BY sort ASC
+""")
+    fun getTasksPagingFiltered(query: String): PagingSource<Int, TaskEntity>
+
     @Query("SELECT * FROM tasks ORDER BY sort ASC")
     fun getTasksPaging(): PagingSource<Int, TaskEntity>
 
