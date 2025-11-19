@@ -2,7 +2,12 @@ package com.marvapps.verodigitalsolutionsandroidtask.repository
 
 import android.content.Context
 import android.util.Log
+import androidx.paging.Pager
+import androidx.paging.PagingConfig
+import androidx.paging.PagingData
 import com.google.gson.Gson
+import com.marvapps.verodigitalsolutionsandroidtask.data.local.db.dao.TaskDao
+import com.marvapps.verodigitalsolutionsandroidtask.data.local.db.entity.TaskEntity
 import com.marvapps.verodigitalsolutionsandroidtask.data.local.preferences.PreferenceKey
 import com.marvapps.verodigitalsolutionsandroidtask.data.local.preferences.Preferences
 import com.marvapps.verodigitalsolutionsandroidtask.data.model.task.DebugInfo
@@ -11,13 +16,25 @@ import com.marvapps.verodigitalsolutionsandroidtask.data.model.task.Stages
 import com.marvapps.verodigitalsolutionsandroidtask.data.model.task.TaskErrorResponse
 import com.marvapps.verodigitalsolutionsandroidtask.data.remote.api.RetrofitInstance
 import com.marvapps.verodigitalsolutionsandroidtask.viewmodel.home.HomeState
+import kotlinx.coroutines.flow.Flow
 
 
-class TaskRepository {
+class TaskRepository(private val taskDao: TaskDao) {
     private val api = RetrofitInstance.api
     private val gson: Gson = Gson()
 
-    suspend fun getAllTasks(context: Context): HomeState {
+
+    fun getTasksPaging(): Flow<PagingData<TaskEntity>> {
+        return Pager(
+            config = PagingConfig(
+                pageSize = 20,
+                enablePlaceholders = false
+            ),
+            pagingSourceFactory = { taskDao.getTasksPaging() }
+        ).flow
+    }
+
+    suspend fun getAllTasksFromApi(context: Context): HomeState {
         return try {
             val prefs = Preferences(context.applicationContext)
             val token = prefs.getString(PreferenceKey.ACCESS_TOKEN)
@@ -42,6 +59,28 @@ class TaskRepository {
             if (response.isSuccessful) {
                 val body = response.body()
                 if (body != null) {
+                    val taskEntities = body
+                        .filter { it.task != null }
+                        .map { task ->
+                            TaskEntity(
+                                task = task.task!!,
+                                title = task.title,
+                                description = task.description,
+                                sort = task.sort,
+                                wageType = task.wageType,
+                                businessUnitKey = task.BusinessUnitKey,
+                                businessUnit = task.businessUnit,
+                                parentTaskID = task.parentTaskID,
+                                preplanningBoardQuickSelect = task.preplanningBoardQuickSelect,
+                                colorCode = task.colorCode,
+                                workingTime = task.workingTime,
+                                isAvailableInTimeTrackingKioskMode = task.isAvailableInTimeTrackingKioskMode,
+                                isAbstract = task.isAbstract,
+                                externalId = task.externalId
+                            )
+                        }
+                    taskDao.syncTasks(taskEntities)
+
                     HomeState.Success(body)
                 } else {
                     HomeState.Error(

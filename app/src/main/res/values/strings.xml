@@ -1,8 +1,21 @@
 <resources>
     <string name="app_name">VeroDigitalSolutionsAndroidTask</string>
+
+    <!-- Auth -->
     <string name="welcome">Welcome</string>
     <string name="login">Login</string>
-    <string name="username_hint">User Name</string>
+    <string name="username_hint">Username</string>
     <string name="password_hint">Password</string>
+
+    <!-- Search -->
     <string name="search_hint">Search tasks...</string>
+
+    <!-- Status / Errors -->
+    <string name="no_internet">No internet connection</string>
+    <string name="loading_tasks">Loading tasks...</string>
+    <string name="loading_error">Loading Error:</string>
+    <string name="unknown_error">An unknown error occurred.</string>
+    <string name="retry">Retry</string>
+    <string name="paging_load_error">An error occurred while loading more items.</string>
+    <string name="loading_error_with_message">Loading Error: %1$s</string>
 </resources>

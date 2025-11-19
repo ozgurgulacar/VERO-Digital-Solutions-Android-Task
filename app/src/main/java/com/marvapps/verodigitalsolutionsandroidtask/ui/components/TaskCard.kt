@@ -17,16 +17,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.marvapps.verodigitalsolutionsandroidtask.data.model.task.TaskSuccessResponse
+import com.marvapps.verodigitalsolutionsandroidtask.data.local.db.entity.TaskEntity
 
 @Composable
 fun TaskCard(
-    task: TaskSuccessResponse,
+    task: TaskEntity?,
     modifier: Modifier = Modifier
 ) {
     // Card rengi
     val cardColor = try {
-        if (!task.colorCode.isNullOrEmpty()) {
+        if (!task?.colorCode.isNullOrEmpty()) {
             Color(android.graphics.Color.parseColor(task.colorCode))
         } else {
             Color(0xFFBBDEFB)
@@ -47,7 +47,7 @@ fun TaskCard(
             modifier = Modifier.padding(16.dp)
         ) {
             // Task tag
-            task.task?.let { taskTag ->
+            task?.task?.let { taskTag ->
                 Box(
                     modifier = Modifier
                         .background(
@@ -68,7 +68,7 @@ fun TaskCard(
             }
 
             // Title
-            task.title?.let { title ->
+            task?.title?.let { title ->
                 Text(
                     text = title,
                     fontWeight = FontWeight.SemiBold,
@@ -82,7 +82,7 @@ fun TaskCard(
             }
 
             // Description
-            task.description?.let { desc ->
+            task?.description?.let { desc ->
                 Text(
                     text = desc,
                     fontSize = 14.sp,
@@ -95,7 +95,7 @@ fun TaskCard(
             }
 
             // Color code altta
-            task.colorCode?.let { colorCode ->
+            task?.colorCode?.let { colorCode ->
                 Text(
                     text = colorCode,
                     fontSize = 12.sp,

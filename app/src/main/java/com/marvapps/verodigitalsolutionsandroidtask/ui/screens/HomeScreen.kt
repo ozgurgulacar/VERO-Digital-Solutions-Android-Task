@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -31,34 +30,41 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.paging.LoadState
+import androidx.paging.compose.LazyPagingItems
+import androidx.paging.compose.collectAsLazyPagingItems
+import androidx.paging.compose.itemKey
 import com.marvapps.verodigitalsolutionsandroidtask.R
+import com.marvapps.verodigitalsolutionsandroidtask.data.local.db.entity.TaskEntity
 import com.marvapps.verodigitalsolutionsandroidtask.ui.components.TaskCard
 import com.marvapps.verodigitalsolutionsandroidtask.util.isInternetAvailable
 import com.marvapps.verodigitalsolutionsandroidtask.viewmodel.home.HomeState
 import com.marvapps.verodigitalsolutionsandroidtask.viewmodel.home.HomeViewModel
+import com.marvapps.verodigitalsolutionsandroidtask.viewmodel.home.HomeViewModelFactory
+
 
 @Composable
-fun HomeScreen(
-    homeViewModel: HomeViewModel = viewModel()
-) {
+fun HomeScreen() {
+    val homeViewModel: HomeViewModel =
+        viewModel(factory = HomeViewModelFactory(LocalContext.current))
+
     val searchQuery by homeViewModel.searchQuery
     val homeState by homeViewModel.homeState.collectAsState()
     val context = LocalContext.current
+    val tasks: LazyPagingItems<TaskEntity> = homeViewModel.tasksFlow.collectAsLazyPagingItems()
 
-
-
-    LaunchedEffect("key") {
+    LaunchedEffect(Unit) {
         if (!context.isInternetAvailable()) {
-            Toast.makeText(context, "No internet connection", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, context.getString(R.string.no_internet), Toast.LENGTH_SHORT)
+                .show()
         } else {
-            homeViewModel.getTasks(context)
+            homeViewModel.syncTasks(context)
         }
     }
 
@@ -91,16 +97,84 @@ fun HomeScreen(
                 }
 
                 is HomeState.Success -> {
-                    val tasks = (homeState as HomeState.Success).dataSuccess
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        items(tasks) { task ->
-                            TaskCard(task = task)
+                        items(
+                            count = tasks.itemCount,
+                            key = tasks.itemKey { it.task }
+                        ) { index ->
+                            val task = tasks[index]
+                            task?.let {
+                                TaskCard(task = it)
+                            }
                         }
                     }
+                    when (tasks.loadState.refresh) {
+                        is LoadState.Loading -> {
+                            Column(
+                                modifier = Modifier.fillMaxSize(),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                CircularProgressIndicator()
+                                Text(text = stringResource(R.string.loading_tasks))
+                            }
+                        }
+
+                        is LoadState.Error -> {
+                            val error = (tasks.loadState.refresh as LoadState.Error).error
+                            Column(
+                                modifier = Modifier.fillMaxSize(),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                val errorMessage =
+                                    error.message ?: stringResource(R.string.unknown_error)
+                                Text(
+                                    text = stringResource(
+                                        R.string.loading_error_with_message,
+                                        errorMessage
+                                    ),
+                                    color = Color.Red,
+                                    modifier = Modifier.padding(16.dp)
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Button(onClick = tasks::retry) {
+                                    Text(stringResource(R.string.retry))
+                                }
+                            }
+                        }
+
+                        else -> {}
+                    }
+
+                    when (tasks.loadState.append) {
+                        is LoadState.Loading -> {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(8.dp),
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                CircularProgressIndicator(modifier = Modifier.width(32.dp))
+                            }
+                        }
+
+                        is LoadState.Error -> {
+                            Snackbar(
+                                action = { Button(onClick = tasks::retry) { Text(stringResource(R.string.retry)) } },
+                                modifier = Modifier.padding(16.dp)
+                            ) {
+                                Text(text = stringResource(R.string.paging_load_error))
+                            }
+                        }
+
+                        else -> {}
+                    }
+
                 }
 
                 else -> {}

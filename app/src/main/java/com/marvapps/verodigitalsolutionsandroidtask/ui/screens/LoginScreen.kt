@@ -133,7 +133,11 @@ fun loginBox(loginViewModel: LoginViewModel) {
             Button(
                 onClick = {
                     if (!context.isInternetAvailable()) {
-                        Toast.makeText(context, "No internet connection", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.no_internet),
+                            Toast.LENGTH_SHORT
+                        ).show()
                     } else {
                         loginViewModel.login(context)
                     }
