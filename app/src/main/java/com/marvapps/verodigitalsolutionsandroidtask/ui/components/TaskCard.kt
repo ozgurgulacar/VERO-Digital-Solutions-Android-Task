@@ -17,70 +17,92 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.marvapps.verodigitalsolutionsandroidtask.data.model.task.TaskSuccessResponse
 
 @Composable
-fun TaskCard(modifier: Modifier = Modifier) {
+fun TaskCard(
+    task: TaskSuccessResponse,
+    modifier: Modifier = Modifier
+) {
+    // Card rengi
+    val cardColor = try {
+        if (!task.colorCode.isNullOrEmpty()) {
+            Color(android.graphics.Color.parseColor(task.colorCode))
+        } else {
+            Color(0xFFBBDEFB)
+        }
+    } catch (ex: Exception) {
+        Color(0xFFBBDEFB)
+    }
+
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp), // sağ ve soldan padding
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFFBBDEFB)),
+        colors = CardDefaults.cardColors(containerColor = cardColor),
         elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
     ) {
         Column(
-            modifier = Modifier
-                .padding(16.dp)
+            modifier = Modifier.padding(16.dp)
         ) {
             // Task tag
-            Box(
-                modifier = Modifier
-                    .background(
-                        color = Color(0xFFBBDEFB).copy(alpha = 0.3f),
-                        shape = RoundedCornerShape(8.dp)
+            task.task?.let { taskTag ->
+                Box(
+                    modifier = Modifier
+                        .background(
+                            color = cardColor.copy(alpha = 0.3f),
+                            shape = RoundedCornerShape(8.dp)
+                        )
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = taskTag,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.Black
                     )
-                    .padding(horizontal = 8.dp, vertical = 4.dp)
-            ) {
-                Text(
-                    text = "100 Aufbau",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.Black
-                )
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
-
             // Title
-            Text(
-                text = "Gerüst montieren",
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 20.sp,
-                color = Color.Black,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            task.title?.let { title ->
+                Text(
+                    text = title,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 20.sp,
+                    color = Color.Black,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
 
-            Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(4.dp))
+            }
 
             // Description
-            Text(
-                text = "Gerüste montieren.",
-                fontSize = 14.sp,
-                color = Color.DarkGray,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
+            task.description?.let { desc ->
+                Text(
+                    text = desc,
+                    fontSize = 14.sp,
+                    color = Color.DarkGray,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
 
-            Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(12.dp))
+            }
 
             // Color code altta
-            Text(
-                text = "#BBDEFB",
-                fontSize = 12.sp,
-                color = Color.Gray,
-                fontWeight = FontWeight.Medium
-            )
+            task.colorCode?.let { colorCode ->
+                Text(
+                    text = colorCode,
+                    fontSize = 12.sp,
+                    color = Color.Gray,
+                    fontWeight = FontWeight.Medium
+                )
+            }
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.marvapps.verodigitalsolutionsandroidtask.ui.screens
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,14 +11,21 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -27,7 +35,9 @@ import androidx.navigation.NavHostController
 import com.marvapps.verodigitalsolutionsandroidtask.R
 import com.marvapps.verodigitalsolutionsandroidtask.navigation.ScreenNames
 import com.marvapps.verodigitalsolutionsandroidtask.ui.components.PasswordTextField
-import com.marvapps.verodigitalsolutionsandroidtask.viewmodel.LoginViewModel
+import com.marvapps.verodigitalsolutionsandroidtask.util.isInternetAvailable
+import com.marvapps.verodigitalsolutionsandroidtask.viewmodel.login.LoginState
+import com.marvapps.verodigitalsolutionsandroidtask.viewmodel.login.LoginViewModel
 
 
 @Composable
@@ -36,15 +46,49 @@ fun LoginScreen(
     loginViewModel: LoginViewModel = viewModel()
 ) {
 
-    val username by loginViewModel.username
-    val password by loginViewModel.password
-    val loginSuccess by loginViewModel.loginSuccess
+    val context = LocalContext.current
+    val loginState by loginViewModel.loginState.collectAsState()
+    var hasNavigated by remember { mutableStateOf(false) }
 
-    if (loginSuccess) {
-        navController.navigate(ScreenNames.Home) {
-            popUpTo(ScreenNames.Login) { inclusive = true }
+    if (loginState is LoginState.Success && !hasNavigated) {
+        hasNavigated = true
+        LaunchedEffect(Unit) {
+            navController.navigate(ScreenNames.Home) {
+                popUpTo(ScreenNames.Login) { inclusive = true }
+            }
         }
     }
+    if (loginState is LoginState.Error) {
+        val errorMessage = (loginState as? LoginState.Error)?.dataError?.error?.message
+        LaunchedEffect(errorMessage) {
+            errorMessage?.let {
+                Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        loginBox(loginViewModel)
+        if (loginState is LoginState.Loading) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.3f)),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator()
+            }
+        }
+    }
+
+}
+
+
+@Composable
+fun loginBox(loginViewModel: LoginViewModel) {
+    val username by loginViewModel.username
+    val password by loginViewModel.password
+    val context = LocalContext.current
 
     Box(
         modifier = Modifier
@@ -88,7 +132,11 @@ fun LoginScreen(
 
             Button(
                 onClick = {
-                    loginViewModel.login()
+                    if (!context.isInternetAvailable()) {
+                        Toast.makeText(context, "No internet connection", Toast.LENGTH_SHORT).show()
+                    } else {
+                        loginViewModel.login(context)
+                    }
                 },
                 modifier = Modifier
                     .fillMaxWidth()
