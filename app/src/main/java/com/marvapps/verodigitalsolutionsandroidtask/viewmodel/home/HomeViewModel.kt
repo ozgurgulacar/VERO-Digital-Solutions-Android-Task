@@ -7,6 +7,8 @@ import androidx.paging.PagingData
 import androidx.paging.cachedIn
 import com.marvapps.verodigitalsolutionsandroidtask.data.local.db.database.AppDatabase
 import com.marvapps.verodigitalsolutionsandroidtask.data.local.db.entity.TaskEntity
+import com.marvapps.verodigitalsolutionsandroidtask.data.local.preferences.PreferenceKey
+import com.marvapps.verodigitalsolutionsandroidtask.data.local.preferences.Preferences
 import com.marvapps.verodigitalsolutionsandroidtask.repository.TaskRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -69,5 +71,12 @@ class HomeViewModel(context: Context) : ViewModel() {
                 _homeState.value = result
             }
         }
+    }
+
+    fun logOut(context: Context) {
+        val prefs = Preferences(context)
+        prefs.setString(PreferenceKey.ACCESS_TOKEN, "")
+        prefs.setString(PreferenceKey.REFRESH_TOKEN, "")
+        prefs.setBoolean(PreferenceKey.IS_LOGGED_IN, false)
     }
 }

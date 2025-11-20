@@ -1,7 +1,6 @@
 package com.marvapps.verodigitalsolutionsandroidtask.repository
 
 import android.content.Context
-import android.util.Log
 import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.PagingData
@@ -10,11 +9,13 @@ import com.marvapps.verodigitalsolutionsandroidtask.data.local.db.dao.TaskDao
 import com.marvapps.verodigitalsolutionsandroidtask.data.local.db.entity.TaskEntity
 import com.marvapps.verodigitalsolutionsandroidtask.data.local.preferences.PreferenceKey
 import com.marvapps.verodigitalsolutionsandroidtask.data.local.preferences.Preferences
+import com.marvapps.verodigitalsolutionsandroidtask.data.model.refresh.RefreshRequest
 import com.marvapps.verodigitalsolutionsandroidtask.data.model.task.DebugInfo
 import com.marvapps.verodigitalsolutionsandroidtask.data.model.task.ErrorDetail
 import com.marvapps.verodigitalsolutionsandroidtask.data.model.task.Stages
 import com.marvapps.verodigitalsolutionsandroidtask.data.model.task.TaskErrorResponse
 import com.marvapps.verodigitalsolutionsandroidtask.data.remote.api.RetrofitInstance
+import com.marvapps.verodigitalsolutionsandroidtask.util.isInternetAvailable
 import com.marvapps.verodigitalsolutionsandroidtask.viewmodel.home.HomeState
 import kotlinx.coroutines.flow.Flow
 
@@ -34,11 +35,50 @@ class TaskRepository(private val taskDao: TaskDao) {
         ).flow
     }
 
+    suspend fun refreshToken(prefs: Preferences, tryCount: Int, context: Context) {
+        try {
+            if (!context.isInternetAvailable()) {
+                return
+            }
 
-    fun getTasksPagingFiltered(query:String): Flow<PagingData<TaskEntity>> {
+            if (tryCount == 3) {
+                prefs.setString(PreferenceKey.ACCESS_TOKEN, "")
+                prefs.setString(PreferenceKey.REFRESH_TOKEN, "")
+                prefs.setBoolean(PreferenceKey.IS_LOGGED_IN, false)
+                return
+            }
+            val refreshToken = prefs.getString(PreferenceKey.REFRESH_TOKEN)
+
+            if (refreshToken.isNullOrEmpty()) {
+                prefs.setString(PreferenceKey.ACCESS_TOKEN, "")
+                prefs.setString(PreferenceKey.REFRESH_TOKEN, "")
+                prefs.setBoolean(PreferenceKey.IS_LOGGED_IN, false)
+                return
+            }
+            val authHeader = "Basic QVBJX0V4cGxvcmVyOjEyMzQ1NmlzQUxhbWVQYXNz"
+            val request = RefreshRequest(refreshToken)
+            val response = api.refresh(authHeader, request)
+            if (response.isSuccessful) {
+                val successBody = response.body()
+                if (successBody != null) {
+                    prefs.setString(PreferenceKey.ACCESS_TOKEN, successBody.oauth.access_token)
+                    prefs.setString(PreferenceKey.REFRESH_TOKEN, successBody.oauth.refresh_token)
+                    return
+                } else {
+                    refreshToken(prefs, tryCount + 1, context)
+                }
+            } else {
+                refreshToken(prefs, tryCount + 1, context)
+            }
+        } catch (ex: Exception) {
+        }
+    }
+
+
+    fun getTasksPagingFiltered(query: String): Flow<PagingData<TaskEntity>> {
         return Pager(
             config = PagingConfig(pageSize = 20, enablePlaceholders = false),
-            pagingSourceFactory = { taskDao.getTasksPagingFiltered(query) } // 👈 Filtreli PagingSource
+            pagingSourceFactory = { taskDao.getTasksPagingFiltered(query) }
         ).flow
     }
 
@@ -105,6 +145,10 @@ class TaskRepository(private val taskDao: TaskDao) {
                     )
                 }
             } else {
+                if (response.code() == 401){
+                    refreshToken(prefs,1,context)
+                    return getAllTasksFromApi(context)
+                }
                 val rawError = response.errorBody()?.string()
                 val parsedError = try {
                     gson.fromJson(rawError, TaskErrorResponse::class.java)

@@ -2,6 +2,7 @@ package com.marvapps.verodigitalsolutionsandroidtask.data.remote.api
 
 import com.marvapps.verodigitalsolutionsandroidtask.data.model.login.LoginRequest
 import com.marvapps.verodigitalsolutionsandroidtask.data.model.login.LoginSuccessResponse
+import com.marvapps.verodigitalsolutionsandroidtask.data.model.refresh.RefreshRequest
 import com.marvapps.verodigitalsolutionsandroidtask.data.model.task.TaskSuccessResponse
 import retrofit2.Response
 import retrofit2.http.Body
@@ -21,5 +22,11 @@ interface ApiService {
     suspend fun getTasks(
         @Header("Authorization") authorization: String,
     ): Response<List<TaskSuccessResponse>>
+
+    @POST(ApiEndpoints.REFRESH)
+    suspend fun refresh(
+        @Header("Authorization") authorization: String,
+        @Body request: RefreshRequest
+    ): Response<LoginSuccessResponse>
 
 }

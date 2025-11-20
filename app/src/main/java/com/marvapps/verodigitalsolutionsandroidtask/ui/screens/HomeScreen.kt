@@ -29,6 +29,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.filled.ExitToApp
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
@@ -73,10 +75,11 @@ fun HomeScreen(navController: NavHostController) {
 
     LaunchedEffect(navBackStackEntry) {
         val backStackEntry = navBackStackEntry
-        backStackEntry?.savedStateHandle?.get<String>(ScreenNames.QR_SCAN_RESULT_KEY)?.let { result ->
-            backStackEntry.savedStateHandle.remove<String>(ScreenNames.QR_SCAN_RESULT_KEY)
-            homeViewModel.onSearchQueryChange(result)
-        }
+        backStackEntry?.savedStateHandle?.get<String>(ScreenNames.QR_SCAN_RESULT_KEY)
+            ?.let { result ->
+                backStackEntry.savedStateHandle.remove<String>(ScreenNames.QR_SCAN_RESULT_KEY)
+                homeViewModel.onSearchQueryChange(result)
+            }
     }
 
     LaunchedEffect(Unit) {
@@ -90,17 +93,34 @@ fun HomeScreen(navController: NavHostController) {
 
     Scaffold { innerPadding ->
 
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
 
+            IconButton(
+                modifier = Modifier
+                    .align(Alignment.End)
+                    .padding(end = 16.dp),
+                onClick = {
+                    homeViewModel.logOut(context = context)
+                    navController.navigate(ScreenNames.Login) {
+                        popUpTo(ScreenNames.Home) { inclusive = true }
+                    }
+                }) {
+                Icon(
+                    imageVector = Icons.Default.ExitToApp,
+                    contentDescription = "Logout"
+                )
+            }
+
             SearchBarWithQR(
                 searchQuery = searchQuery,
                 onQueryChange = { homeViewModel.onSearchQueryChange(it) },
                 onSearchAction = { },
-                onQRClick = {navController.navigate(ScreenNames.QrScanner) }
+                onQRClick = { navController.navigate(ScreenNames.QrScanner) }
             )
 
             PullToRefreshBox(
