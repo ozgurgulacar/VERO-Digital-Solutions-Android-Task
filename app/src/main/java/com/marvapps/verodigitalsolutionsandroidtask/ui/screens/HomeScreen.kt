@@ -42,12 +42,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemKey
 import com.marvapps.verodigitalsolutionsandroidtask.R
 import com.marvapps.verodigitalsolutionsandroidtask.data.local.db.entity.TaskEntity
+import com.marvapps.verodigitalsolutionsandroidtask.navigation.ScreenNames
 import com.marvapps.verodigitalsolutionsandroidtask.ui.components.TaskCard
 import com.marvapps.verodigitalsolutionsandroidtask.util.isInternetAvailable
 import com.marvapps.verodigitalsolutionsandroidtask.viewmodel.home.HomeState
@@ -57,7 +60,7 @@ import com.marvapps.verodigitalsolutionsandroidtask.viewmodel.home.HomeViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen() {
+fun HomeScreen(navController: NavHostController) {
     val homeViewModel: HomeViewModel =
         viewModel(factory = HomeViewModelFactory(LocalContext.current))
 
@@ -65,9 +68,16 @@ fun HomeScreen() {
     val homeState by homeViewModel.homeState.collectAsState()
     val context = LocalContext.current
     val tasks: LazyPagingItems<TaskEntity> = homeViewModel.tasksFlow.collectAsLazyPagingItems()
+    val navBackStackEntry by navController.currentBackStackEntryAsState()
 
 
-
+    LaunchedEffect(navBackStackEntry) {
+        val backStackEntry = navBackStackEntry
+        backStackEntry?.savedStateHandle?.get<String>(ScreenNames.QR_SCAN_RESULT_KEY)?.let { result ->
+            backStackEntry.savedStateHandle.remove<String>(ScreenNames.QR_SCAN_RESULT_KEY)
+            homeViewModel.onSearchQueryChange(result)
+        }
+    }
 
     LaunchedEffect(Unit) {
         if (!context.isInternetAvailable()) {
@@ -90,14 +100,13 @@ fun HomeScreen() {
                 searchQuery = searchQuery,
                 onQueryChange = { homeViewModel.onSearchQueryChange(it) },
                 onSearchAction = { },
-                onQRClick = { }
+                onQRClick = {navController.navigate(ScreenNames.QrScanner) }
             )
 
             PullToRefreshBox(
                 isRefreshing = homeState is HomeState.Loading,
                 onRefresh = {
                     if (!context.isInternetAvailable()) {
-                        println("Burası")
                         print(homeState.toString())
                         homeViewModel.makeSuccessHomeStateStatus()
                         print(homeState.toString())
@@ -108,7 +117,6 @@ fun HomeScreen() {
                         )
                             .show()
                     } else {
-                        println("Burası 2")
                         homeViewModel.syncTasks(context)
                     }
                 },

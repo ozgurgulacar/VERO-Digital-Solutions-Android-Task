@@ -6,6 +6,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import com.marvapps.verodigitalsolutionsandroidtask.ui.screens.HomeScreen
 import com.marvapps.verodigitalsolutionsandroidtask.ui.screens.LoginScreen
+import com.marvapps.verodigitalsolutionsandroidtask.ui.screens.QrScannerScreen
 import com.marvapps.verodigitalsolutionsandroidtask.ui.screens.SplashScreen
 
 @Composable
@@ -15,10 +16,13 @@ fun AppNavigationHost(navController: NavHostController) {
             LoginScreen(navController = navController)
         }
         composable(ScreenNames.Home) {
-            HomeScreen()
+            HomeScreen(navController = navController)
         }
         composable(ScreenNames.Splash) {
             SplashScreen(navController = navController)
+        }
+        composable(ScreenNames.QrScanner) {
+            QrScannerScreen(navController = navController)
         }
     }
 }

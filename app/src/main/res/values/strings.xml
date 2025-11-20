@@ -20,4 +20,7 @@
     <string name="retry">Retry</string>
     <string name="paging_load_error">An error occurred while loading more items.</string>
     <string name="loading_error_with_message">Loading Error: %1$s</string>
+
+    <!-- Permissions -->
+    <string name="camera_permission_required">Camera permission is required.</string>
 </resources>
